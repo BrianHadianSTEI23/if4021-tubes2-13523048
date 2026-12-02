@@ -79,57 +79,115 @@
 % ==============================================================================
 \section*{1. Deskripsi dan Interpretasi Masalah}
 
-Fenomena pergerakan kolektif kawanan burung (\textit{flocking}) merupakan contoh klasik dari sistem kompleks adaptif (\textit{complex adaptive system}), di mana pola formasi global yang terkoordinasi muncul (\textit{emergent behavior}) dari interaksi lokal antarindividu tanpa adanya pemimpin terpusat (\textit{leaderless}). Dalam penelitian pionirnya, Craig W. Reynolds (1987, 1999) memodelkan perilaku ini melalui \textbf{algoritma Boids} (\textit{bird-oid objects}), yaitu model berbasis agen (\textit{agent-based model}) terdistribusi yang mendefinisikan gerak setiap burung melalui superposisi vektor gaya kemudi (\textit{steering forces}).
+Pergerakan kawanan burung (\textit{flocking}) merupakan salah satu fenomena yang menarik untuk dipelajari dalam pemodelan sistem kompleks. Ketika sejumlah burung bergerak bersama, mereka dapat membentuk pola pergerakan yang terkoordinasi tanpa harus mengikuti instruksi dari seorang pemimpin. Pola kolektif tersebut muncul dari interaksi sederhana antarindividu, sehingga termasuk dalam fenomena \textit{emergent behavior} pada suatu \textit{complex adaptive system}.
 
-Berbeda dengan penyederhanaan model \textit{Flocking} bawaan NetLogo yang hanya memutar sudut arah secara eksklusif pada kecepatan konstan, implementasi pada tugas ini mengacu langsung pada \textbf{algoritma Boids Craig Reynolds yang sesungguhnya}: setiap agen memiliki posisi $\mathbf{p}_i \in \mathbb{R}^2$, vektor kecepatan kontinu $\mathbf{v}_i = (v_{x,i}, v_{y,i})$ yang dibatasi dalam rentang $[v_{\min}, v_{\max}]$, percepatan kemudi terbatas oleh gaya aerodinamika maksimum $F_{\max}$, serta kerucut persepsi visual (\textit{field of view}) $\theta_{\text{fov}}$ yang merepresentasikan titik buta (\textit{blind spot}) di belakang burung.
+Fenomena ini menjadi dasar bagi Craig W. Reynolds (1987, 1999) dalam mengembangkan algoritma \textbf{Boids} (\textit{bird-oid objects}). Melalui pendekatan \textit{agent-based modeling}, Reynolds merepresentasikan setiap burung sebagai agen yang menentukan pergerakannya berdasarkan kondisi lingkungan dan posisi agen lain di sekitarnya. Dengan demikian, perilaku kawanan tidak ditentukan oleh satu pengendali terpusat (\textit{centralized controller}), melainkan terbentuk secara terdistribusi melalui interaksi lokal antaragen.
+
+Implementasi pada tugas ini menggunakan pendekatan vektor gaya kemudi (\textit{steering forces}) sebagaimana diperkenalkan dalam model Boids Craig Reynolds. Pendekatan ini berbeda dari model \textit{Flocking} sederhana yang tersedia secara bawaan pada NetLogo, yang pada dasarnya lebih berfokus pada perubahan arah gerak dengan kecepatan konstan. Pada implementasi ini, setiap boid memiliki posisi dua dimensi $\mathbf{p}_i \in \mathbb{R}^2$, vektor kecepatan kontinu $\mathbf{v}_i = (v_{x,i}, v_{y,i})$ yang dibatasi dalam rentang $[v_{\min}, v_{\max}]$, serta percepatan yang dikendalikan oleh batas gaya maksimum $F_{\max}$. Selain itu, setiap boid memiliki sudut pandang visual (\textit{field of view}) $\theta_{\text{fov}}$ yang membatasi area pengamatan di sekitarnya dan merepresentasikan titik buta (\textit{blind spot}) pada bagian belakang burung.
+
+Dengan model tersebut, simulasi tidak hanya memperlihatkan bagaimana burung bergerak mengikuti satu sama lain, tetapi juga memungkinkan pengamatan terhadap pengaruh interaksi lokal, keterbatasan persepsi, dan keseimbangan gaya kemudi terhadap terbentuknya formasi kawanan.
 
 \subsection*{Karakteristik Dunia dan Persepsi Lokal Boid}
+
+Sebelum menentukan arah pergerakan, setiap boid perlu mengetahui posisi relatif agen lain yang berada di sekitarnya. Oleh karena itu, simulasi menggunakan ruang dua dimensi dengan batas periodik serta mekanisme persepsi lokal. Kedua hal ini menentukan bagaimana setiap agen mengamati lingkungan dan berinteraksi dengan tetangganya.
+
 \begin{itemize}
-    \item \textbf{Ruang Simulasi Toroidal:} Simulasi dijalankan pada ruang 2D kontinu berukuran $71 \times 71$ \textit{patch} ($x, y \in [-35.5, 35.5]$) dengan batas periodik (\textit{toroidal wrapping}) pada sumbu $x$ dan $y$. Perhitungan vektor perpindahan $\Delta \mathbf{p}_{ij}$ menggunakan jarak dan arah terpendek pada topologi torus.
-    \item \textbf{Kerucut Persepsi (\textit{Perception Neighborhood}):} Setiap boid $i$ mengamati tetangga $j \neq i$ yang berada dalam radius persepsi $R$ dan sudut pandang depan $\theta_{\text{fov}}$ terhadap vektor kecepatannya:
+    \item \textbf{Ruang Simulasi Toroidal:} Dunia simulasi berbentuk ruang dua dimensi kontinu berukuran $71 \times 71$ \textit{patch}, dengan koordinat $x, y \in [-35.5, 35.5]$. Batas dunia bersifat periodik (\textit{toroidal wrapping}), sehingga boid yang melewati salah satu sisi akan muncul kembali dari sisi yang berlawanan. Untuk memastikan interaksi tetap konsisten pada kondisi tersebut, perhitungan vektor perpindahan $\Delta \mathbf{p}_{ij}$ menggunakan jarak dan arah terpendek pada topologi torus.
+
+    \item \textbf{Kerucut Persepsi (\textit{Perception Neighborhood}):} Setiap boid $i$ hanya mempertimbangkan boid lain $j \neq i$ yang berada dalam radius pengamatan $R$ dan termasuk ke dalam sudut pandang depannya $\theta_{\text{fov}}$. Dengan kata lain, keberadaan suatu boid tidak selalu memengaruhi gerakan boid lain, karena pengaruh tersebut bergantung pada jarak dan arah relatif keduanya. Himpunan tetangga yang dapat diamati didefinisikan sebagai:
     \[
         N(i) = \left\{ j \neq i \;\middle|\; \|\Delta \mathbf{p}_{ij}\| \le R \;\land\; \angle(\mathbf{v}_i, \Delta \mathbf{p}_{ij}) \le \frac{\theta_{\text{fov}}}{2} \right\}
     \]
-    \item \textbf{Zona Separasi (\textit{Collision Avoidance Zone}):} Untuk mencegah tabrakan dari segala arah termasuk dari area belakang, tetangga dekat dalam radius $R_s$ didefinisikan sebagai $N_s(i) = \{ j \neq i \mid \|\Delta \mathbf{p}_{ij}\| \le R_s \}$.
+
+    \item \textbf{Zona Separasi (\textit{Collision Avoidance Zone}):} Meskipun sebagian besar interaksi dibatasi oleh sudut pandang depan, mekanisme penghindaran tabrakan perlu bekerja dari segala arah. Oleh karena itu, separasi menggunakan radius tersendiri $R_s$ tanpa membatasi arah pengamatan. Tetangga yang berada di dalam radius ini membentuk himpunan:
+    \[
+        N_s(i) = \left\{ j \neq i \mid \|\Delta \mathbf{p}_{ij}\| \le R_s \right\}
+    \]
 \end{itemize}
 
+Pemisahan antara kedua jenis lingkungan persepsi tersebut memungkinkan boid untuk tetap memperhatikan formasi di depannya, sekaligus merespons keberadaan individu lain yang terlalu dekat, termasuk yang berada di belakangnya.
+
 \subsection*{Aturan Perilaku Kemudi (\textit{Reynolds Steering Behaviors})}
-Setiap perilaku menghasilkan vektor arah tujuan $\mathbf{d}_k$, yang kemudian dikonversi menjadi gaya kemudi Reynolds dengan rumus:
+
+Setiap aturan perilaku menghasilkan vektor arah tujuan $\mathbf{d}_k$. Vektor ini belum secara langsung merepresentasikan gaya yang harus diberikan kepada boid, melainkan menunjukkan arah gerak yang diinginkan. Untuk mengubahnya menjadi gaya kemudi, digunakan pendekatan \textit{steering} dari Reynolds, yaitu menghitung selisih antara kecepatan yang diinginkan dan kecepatan aktual boid.
+
+Gaya kemudi untuk suatu arah tujuan dirumuskan sebagai:
 \[
     \text{steer}(\mathbf{d}_k) = \operatorname{limit}\!\left( \frac{\mathbf{d}_k}{\|\mathbf{d}_k\|} v_{\max} - \mathbf{v}_i,\; F_{\max} \right)
 \]
-di mana $\operatorname{limit}(\mathbf{u}, M) = \mathbf{u}$ jika $\|\mathbf{u}\| \le M$, dan $\frac{M}{\|\mathbf{u}\|}\mathbf{u}$ jika $\|\mathbf{u}\| > M$. Ketiga aturan Reynolds dihitung secara simultan pada setiap langkah waktu:
+di mana fungsi pembatas $\operatorname{limit}(\mathbf{u}, M)$ mempertahankan vektor $\mathbf{u}$ apabila besarannya tidak melebihi $M$. Apabila besarannya lebih besar, vektor tersebut dinormalisasi sehingga panjangnya tepat menjadi $M$:
+\[
+    \operatorname{limit}(\mathbf{u}, M) =
+    \begin{cases}
+        \mathbf{u}, & \text{jika } \|\mathbf{u}\| \le M,\\[4pt]
+        \dfrac{M}{\|\mathbf{u}\|}\mathbf{u}, & \text{jika } \|\mathbf{u}\| > M.
+    \end{cases}
+\]
+
+Dalam model ini, terdapat tiga aturan utama yang bekerja secara bersamaan. Masing-masing aturan menangani aspek yang berbeda dari pergerakan kawanan, yaitu menjaga jarak antarindividu, menyelaraskan arah gerak, dan mempertahankan kedekatan antaranggota kawanan.
+
 \begin{enumerate}
-    \item \textbf{Separation (\textit{Collision Avoidance}):} Menghindari kepadatan lokal dan tabrakan dengan tetangga di dalam $N_s(i)$ menggunakan gaya tolak berbanding terbalik kuadrat jarak:
+    \item \textbf{Separation (\textit{Collision Avoidance}):}
+
+    Aturan separasi bertujuan untuk mencegah boid bergerak terlalu dekat dengan individu lain. Ketika terdapat boid lain di dalam radius separasi $R_s$, agen akan menghasilkan gaya yang menjauhi posisi tetangganya. Besarnya pengaruh setiap tetangga dibuat berbanding terbalik dengan kuadrat jarak, sehingga individu yang lebih dekat memberikan pengaruh tolak yang lebih kuat.
+
+    Arah gerak yang dihasilkan dari aturan ini dihitung sebagai:
     \[
         \mathbf{d}_{\text{sep}, i} = \frac{1}{|N_s(i)|} \sum_{j \in N_s(i)} \frac{\mathbf{p}_i - \mathbf{p}_j}{\|\mathbf{p}_i - \mathbf{p}_j\|^2} = \frac{1}{|N_s(i)|} \sum_{j \in N_s(i)} \frac{\hat{\mathbf{u}}_{ji}}{d_{ij}}, \qquad \mathbf{F}_{\text{sep}, i} = \operatorname{steer}(\mathbf{d}_{\text{sep}, i})
     \]
-    \item \textbf{Alignment (\textit{Velocity Matching}):} Menyamakan vektor kecepatan dengan rata-rata kecepatan tetangga lokal pada $N(i)$:
+
+    \item \textbf{Alignment (\textit{Velocity Matching}):}
+
+    Berbeda dengan separasi yang berfokus pada jarak, aturan alignment mengatur keselarasan arah dan kecepatan antarboid. Setiap agen berusaha menyesuaikan gerakannya dengan rata-rata vektor kecepatan tetangga yang dapat diamati. Interaksi ini memungkinkan individu yang pada awalnya bergerak ke arah berbeda untuk secara bertahap mengikuti arah pergerakan kelompok di sekitarnya.
+
+    Arah gerak yang diinginkan dihitung melalui rata-rata vektor kecepatan tetangga:
     \[
         \mathbf{d}_{\text{align}, i} = \frac{1}{|N(i)|} \sum_{j \in N(i)} \mathbf{v}_j, \qquad \mathbf{F}_{\text{align}, i} = \operatorname{steer}(\mathbf{d}_{\text{align}, i})
     \]
-    \item \textbf{Cohesion (\textit{Flock Centering}):} Mengarahkan gerak menuju pusat massa lokal dari tetangga yang terpersepsi pada $N(i)$:
+
+    \item \textbf{Cohesion (\textit{Flock Centering}):}
+
+    Aturan cohesion menjaga agar anggota kawanan tidak bergerak terlalu jauh satu sama lain. Setiap boid memperhitungkan posisi relatif tetangga yang teramati, kemudian mengarahkan gerakannya menuju pusat massa lokal dari kelompok tersebut. Dengan demikian, aturan ini berperan dalam mempertahankan keterikatan antaranggota dan mengurangi kemungkinan kawanan terpecah menjadi kelompok-kelompok kecil.
+
+    Vektor arah menuju pusat massa lokal diperoleh dari rata-rata perpindahan relatif tetangga:
     \[
         \mathbf{d}_{\text{coh}, i} = \frac{1}{|N(i)|} \sum_{j \in N(i)} \Delta \mathbf{p}_{ij}, \qquad \mathbf{F}_{\text{coh}, i} = \operatorname{steer}(\mathbf{d}_{\text{coh}, i})
     \]
-    \item \textbf{Superposisi Gaya dan Integrasi Kinematika Sinkron:} Seluruh gaya dijumlahkan secara terbobot dengan bobot $(w_{\text{sep}}, w_{\text{align}}, w_{\text{coh}})$, dibatasi oleh $F_{\max}$, dan diintegrasikan secara paralel dua fase (sensing lalu update) agar bebas bias urutan agen:
+
+    \item \textbf{Superposisi Gaya dan Integrasi Kinematika Sinkron:}
+
+    Ketiga aturan tersebut tidak diterapkan secara bergantian. Sebaliknya, setiap boid menghitung gaya separasi, alignment, dan cohesion pada setiap langkah waktu, kemudian menggabungkannya menggunakan bobot masing-masing. Kombinasi ini memungkinkan satu boid mempertimbangkan kebutuhan untuk menjaga jarak, mengikuti arah kawanan, dan tetap berada di dekat anggota kelompoknya secara bersamaan.
+
+    Total percepatan kemudi diperoleh melalui penjumlahan gaya terbobot yang kemudian dibatasi oleh $F_{\max}$:
     \[
         \mathbf{a}_i(t) = \operatorname{limit}\!\Big( w_{\text{sep}}\mathbf{F}_{\text{sep},i} + w_{\text{align}}\mathbf{F}_{\text{align},i} + w_{\text{coh}}\mathbf{F}_{\text{coh},i},\; F_{\max} \Big)
     \]
+
+    Setelah percepatan ditentukan, kecepatan dan posisi boid diperbarui berdasarkan hasil integrasi tersebut:
     \[
         \mathbf{v}_i(t+1) = \operatorname{clamp\_speed}\!\big(\mathbf{v}_i(t) + \mathbf{a}_i(t),\; v_{\min},\; v_{\max}\big), \qquad \mathbf{p}_i(t+1) = \mathbf{p}_i(t) + \mathbf{v}_i(t+1)
     \]
+
+    Pembaruan dilakukan dengan pendekatan dua fase, yaitu seluruh agen terlebih dahulu melakukan pengamatan dan perhitungan gaya (\textit{sensing}), kemudian memperbarui kecepatan serta posisi secara serentak (\textit{update}). Mekanisme ini mencegah hasil pergerakan suatu agen dipengaruhi oleh urutan eksekusi agen lain dalam satu \textit{tick}.
 \end{enumerate}
 
 \subsection*{Metrik Evaluasi Kemunculan (\textit{Emergence Metrics})}
-Untuk mengukur terbentuknya formasi kawanan secara kuantitatif, simulasi mencatat metrik berikut pada setiap \textit{tick}:
+
+Keberhasilan simulasi tidak cukup dinilai hanya dari tampilan visual kawanan yang bergerak bersama. Untuk mengetahui sejauh mana interaksi lokal menghasilkan pola kolektif yang terorganisasi, simulasi juga mencatat sejumlah metrik kuantitatif pada setiap \textit{tick}. Metrik tersebut mencakup keteraturan arah gerak, jarak antarindividu, serta tingkat kedekatan setiap boid dengan tetangga lokalnya.
+
 \begin{itemize}
-    \item \textbf{Polarisasi Global ($\Phi(t) \in [0, 1]$):} Parameter keteraturan Vicsek, $\Phi(t) = \frac{1}{N}\left\|\sum_{i=1}^{N} \frac{\mathbf{v}_i(t)}{\|\mathbf{v}_i(t)\|}\right\|$, di mana $\Phi \approx 0$ menunjukkan arah acak dan $\Phi \to 1$ menunjukkan keselarasan arah global.
-    \item \textbf{Jarak Tetangga Terdekat ($\bar{d}_{\text{nn}}$ dan $d_{\min}$):} Rata-rata dan nilai minimum jarak tiap boid ke boid terdekatnya untuk memverifikasi kepatuhan terhadap zona separasi ($R_s$).
-    \item \textbf{Kepadatan dan Kohesi Kawanan ($\bar{n}_{\text{nbr}}$ dan $\bar{r}_{\text{coh}}$):} Rata-rata jumlah tetangga terpersepsi per boid serta jarak rata-rata ke pusat massa lokal $\Delta \mathbf{c}_i$.
+    \item \textbf{Polarisasi Global ($\Phi(t) \in [0, 1]$):} Metrik ini mengukur tingkat keselarasan arah gerak seluruh boid menggunakan parameter keteraturan Vicsek:
+    \[
+        \Phi(t) = \frac{1}{N}\left\|\sum_{i=1}^{N} \frac{\mathbf{v}_i(t)}{\|\mathbf{v}_i(t)\|}\right\|
+    \]
+    Nilai $\Phi$ yang mendekati $0$ menunjukkan bahwa arah gerak agen cenderung tidak teratur, sedangkan nilai yang mendekati $1$ menunjukkan bahwa sebagian besar agen bergerak dalam arah yang sama.
+
+    \item \textbf{Jarak Tetangga Terdekat ($\bar{d}_{\text{nn}}$ dan $d_{\min}$):} Metrik ini mencatat rata-rata jarak setiap boid terhadap tetangga terdekatnya serta jarak minimum yang ditemukan di seluruh kawanan. Keduanya digunakan untuk mengamati distribusi jarak antarindividu dan mengevaluasi pengaruh zona separasi $R_s$ terhadap pencegahan tabrakan.
+
+    \item \textbf{Kepadatan dan Kohesi Kawanan ($\bar{n}_{\text{nbr}}$ dan $\bar{r}_{\text{coh}}$):} Rata-rata jumlah tetangga yang dapat diamati menunjukkan seberapa banyak interaksi lokal yang terjadi pada setiap boid. Sementara itu, jarak rata-rata terhadap pusat massa lokal $\Delta \mathbf{c}_i$ digunakan untuk menggambarkan tingkat kedekatan individu terhadap kelompok di sekitarnya.
 \end{itemize}
 
-Konfigurasi parameter \textit{baseline} menggunakan $N = 150$ boid, $R = 6.0$ \textit{patch}, $R_s = 2.5$ \textit{patch}, $\theta_{\text{fov}} = 270^\circ$, bobot $(w_{\text{sep}}, w_{\text{align}}, w_{\text{coh}}) = (1.8, 1.2, 1.0)$, $v_{\min} = 0.4$, $v_{\max} = 1.0$, dan $F_{\max} = 0.10$, disimulasikan selama $400$ \textit{tick} pada NetLogo 7.0.4.
+Sebagai konfigurasi awal pengujian, digunakan parameter \textit{baseline} dengan jumlah $N = 150$ boid, radius persepsi $R = 6.0$ \textit{patch}, radius separasi $R_s = 2.5$ \textit{patch}, dan sudut pandang $\theta_{\text{fov}} = 270^\circ$. Bobot ketiga aturan perilaku ditetapkan sebesar $(w_{\text{sep}}, w_{\text{align}}, w_{\text{coh}}) = (1.8, 1.2, 1.0)$, dengan batas kecepatan minimum $v_{\min} = 0.4$, kecepatan maksimum $v_{\max} = 1.0$, serta gaya maksimum $F_{\max} = 0.10$. Simulasi dijalankan selama $400$ \textit{tick} menggunakan NetLogo 7.0.4.
 
 \newpage
 
@@ -137,6 +195,8 @@ Konfigurasi parameter \textit{baseline} menggunakan $N = 150$ boid, $R = 6.0$ \t
 % BAGIAN 2: DIAGRAM SISTEM DAN TANGKAPAN LAYAR PROGRAM
 % ==============================================================================
 \section*{2. Diagram Sistem dan Tangkapan Layar Program}
+
+Untuk memberikan gambaran mengenai cara kerja model, Gambar \ref{fig:boids_architecture} memperlihatkan dua aspek utama implementasi Boids. Bagian (a) menggambarkan hubungan antara posisi boid, area persepsi, titik buta, dan gaya kemudi yang dihasilkan dari interaksi dengan tetangganya. Sementara itu, bagian (b) memperlihatkan alur komputasi yang menggabungkan ketiga gaya perilaku sebelum digunakan untuk memperbarui kecepatan dan posisi agen.
 
 \begin{figure}[H]
     \centering
@@ -201,6 +261,8 @@ Konfigurasi parameter \textit{baseline} menggunakan $N = 150$ boid, $R = 6.0$ \t
     \label{fig:boids_architecture}
 \end{figure}
 
+Hasil implementasi dapat diamati langsung melalui antarmuka NetLogo 7.0.4. Gambar \ref{fig:netlogo_early} menunjukkan kondisi pada fase awal simulasi, ketika agen masih tersebar dan baru mulai menyesuaikan arah geraknya dengan tetangga lokal. Seiring berjalannya simulasi, interaksi ant boid secara bertahap membentuk pola pergerakan yang lebih teratur.
+
 \begin{figure}[H]
     \centering
     \includegraphics[width=0.84\textwidth]{netlogo_boids_early.png}
@@ -208,12 +270,16 @@ Konfigurasi parameter \textit{baseline} menggunakan $N = 150$ boid, $R = 6.0$ \t
     \label{fig:netlogo_early}
 \end{figure}
 
+Perubahan tersebut terlihat lebih jelas pada Gambar \ref{fig:netlogo_converged}. Pada \texttt{tick = 220}, sebagian besar agen telah bergerak dengan arah yang relatif seragam. Kondisi ini juga tercermin pada nilai polarisasi yang meningkat hingga $\Phi = 0.988$, menunjukkan terbentuknya pola pergerakan kolektif yang lebih terorganisasi.
+
 \begin{figure}[H]
     \centering
     \includegraphics[width=0.84\textwidth]{netlogo_boids_sim.png}
     \caption{Tangkapan Layar Aplikasi NetLogo 7.0.4 pada Fase Konvergensi (\texttt{ticks = 220}, $\Phi = 0.988$): Formasi Kawanan Burung Terbentuk dengan Jejak Gerak Kohesif dan Grafik Polarisasi Meningkat}
     \label{fig:netlogo_converged}
 \end{figure}
+
+Untuk memperlihatkan kondisi spasial kawanan dengan lebih jelas, Gambar \ref{fig:netlogo_view_detail} menampilkan tampilan kanvas simulasi pada waktu yang sama. Gambar tersebut memperlihatkan orientasi agen yang direpresentasikan menggunakan bentuk burung (\textit{shape bird}), sekaligus memberikan gambaran mengenai jarak antarindividu dalam ruang simulasi.
 
 \begin{figure}[H]
     \centering
@@ -229,7 +295,7 @@ Konfigurasi parameter \textit{baseline} menggunakan $N = 150$ boid, $R = 6.0$ \t
 % ==============================================================================
 \section*{3. Kode Sumber Program (\texttt{src/boids\_code.nlogo})}
 
-Berikut adalah kode sumber lengkap simulasi Boids Craig Reynolds dalam bahasa pemrograman NetLogo (diekstrak dari berkas model \texttt{boids.nlogox} pada NetLogo 7.0.4).
+Implementasi model Boids dibuat menggunakan bahasa pemrograman NetLogo dan dijalankan pada NetLogo 7.0.4. Untuk memperlihatkan bagaimana aturan perilaku dan mekanisme pembaruan agen diterapkan dalam program, kode sumber lengkap model disertakan pada bagian ini. Kode tersebut diekstrak dari berkas model \texttt{boids.nlogox}.
 
 \lstinputlisting[style=NetLogoStyle, caption={Kode Sumber Lengkap Model Simulasi Boids (\texttt{src/boids\_code.nlogo})}]{../src/boids_code.nlogo}
 
@@ -240,9 +306,14 @@ Berikut adalah kode sumber lengkap simulasi Boids Craig Reynolds dalam bahasa pe
 % ==============================================================================
 \section*{4. Output Program dan Pembahasan Statistik}
 
-Pengujian kuantitatif dijalankan secara otomatis menggunakan fasilitas \textit{BehaviorSpace} pada NetLogo 7.0.4 (\texttt{netlogo-headless.sh}) melalui tiga skenario eksperimen: (a) dinamika konvergensi \textit{baseline} (5 repetisi, 400 \textit{tick}), (b) studi ablasi bobot aturan perilaku pada \texttt{ticks = 400} (5 repetisi per rezim), dan (c) analisis sensitivitas geometri persepsi $\theta_{\text{fov}} \times R$ pada \texttt{ticks = 400} (3 repetisi per kombinasi).
+Selain pengamatan visual, evaluasi model dilakukan melalui pengujian kuantitatif menggunakan fasilitas \textit{BehaviorSpace} pada NetLogo 7.0.4. Seluruh eksperimen dijalankan secara otomatis melalui \texttt{netlogo-headless.sh}, sehingga pengamatan dapat dilakukan dalam beberapa repetisi dengan konfigurasi parameter yang terkontrol.
+
+Pengujian dibagi menjadi tiga bagian. Pertama, simulasi \textit{baseline} digunakan untuk mengamati perubahan perilaku kawanan selama 400 \textit{tick}, dengan lima repetisi untuk setiap percobaan. Kedua, studi ablasi dilakukan dengan mengubah kombinasi bobot aturan perilaku guna melihat kontribusi masing-masing aturan terhadap hasil simulasi, juga dengan lima repetisi per rezim. Ketiga, analisis sensitivitas dilakukan dengan mengubah kombinasi sudut pandang $\theta_{\text{fov}}$ dan radius persepsi $R$, menggunakan tiga repetisi untuk setiap kombinasi. Kedua eksperimen terakhir dievaluasi pada \texttt{ticks = 400}.
 
 \subsection*{(a) Dinamika Konvergensi Simulasi \textit{Baseline} (\texttt{baseline-time-series})}
+
+Pengujian pertama bertujuan untuk mengamati bagaimana pola pergerakan kolektif terbentuk dari kondisi awal yang belum terorganisasi. Untuk itu, konfigurasi \textit{baseline} dijalankan selama 400 \textit{tick}, dengan metrik yang dicatat secara berkala. Hasil rata-rata dari lima repetisi ditampilkan pada Tabel \ref{tab:baseline}.
+
 \begin{table}[H]
 \centering
 \small
@@ -267,9 +338,20 @@ Pengujian kuantitatif dijalankan secara otomatis menggunakan fasilitas \textit{B
 \label{tab:baseline}
 \end{table}
 
-Pada kondisi awal (\texttt{tick = 0}), arah gerak boid terdistribusi acak dengan polarisasi rata-rata $\Phi = 0.0723$ dan jarak minimum antarindividu dapat serapat $0.208$ \textit{patch}. Memasuki \texttt{tick = 100--150}, interaksi lokal melalui aturan \textit{alignment} dan \textit{cohesion} menaikkan $\Phi$ secara tajam menjadi $0.9429$, sementara rata-rata jumlah tetangga meningkat hampir lima kali lipat dari $2.39$ menjadi $12.18$. Pada \texttt{tick = 200--400}, sistem mencapai keadaan tunak terorganisasi dengan $\Phi = 0.9912 \pm 0.0028$, jarak tetangga terdekat stabil di kisaran $\bar{d}_{\text{nn}} \approx 1.95$--$2.12$ \textit{patch}, serta $d_{\min} \approx 1.00$--$1.20$ \textit{patch} (menandakan tidak adanya tabrakan tumpang-tindih antarburung).
+Pada awal simulasi (\texttt{tick = 0}), arah gerak para boid masih tersebar secara acak. Kondisi ini tercermin dari nilai polarisasi yang relatif rendah, yaitu $\Phi = 0.0723$. Pada saat yang sama, jarak minimum antarindividu tercatat sebesar $0.208$ \textit{patch}, yang menunjukkan bahwa beberapa agen berada dalam jarak yang cukup dekat satu sama lain.
+
+Seiring berjalannya simulasi, interaksi melalui aturan \textit{alignment} dan \textit{cohesion} mulai memberikan pengaruh yang semakin besar terhadap pola pergerakan kawanan. Perubahan paling jelas terlihat pada rentang \texttt{tick = 100--150}, ketika polarisasi meningkat hingga mencapai $0.9429$. Pada periode yang sama, rata-rata jumlah tetangga yang dapat diamati oleh setiap boid meningkat dari $2.39$ menjadi $12.18$. Hal ini menunjukkan bahwa agen tidak hanya semakin selaras dalam arah geraknya, tetapi juga membentuk lingkungan interaksi lokal yang lebih padat.
+
+Setelah melewati \texttt{tick = 200}, perubahan nilai polarisasi menjadi relatif kecil. Pada akhir simulasi (\texttt{tick = 400}), nilai polarisasi mencapai $0.9912 \pm 0.0028$, yang menunjukkan tingkat keselarasan arah gerak yang sangat tinggi. Jarak rata-rata ke tetangga terdekat juga berada pada kisaran $\bar{d}_{\text{nn}} \approx 1.95$--$2.12$ \textit{patch}, sedangkan jarak minimum tercatat pada kisaran $d_{\min} \approx 1.00$--$1.20$ \textit{patch} selama fase tersebut.
+
+Secara keseluruhan, hasil ini memperlihatkan bahwa ketiga aturan perilaku memungkinkan sistem berkembang dari kondisi awal yang acak menjadi formasi kawanan dengan arah gerak yang lebih teratur. Peningkatan polarisasi yang diikuti oleh kestabilan metrik lainnya menjadi indikasi bahwa interaksi lokal antarboid dapat menghasilkan pola kolektif yang terorganisasi tanpa memerlukan pengendali terpusat.
 
 \subsection*{(b) Studi Ablasi Aturan Perilaku (\texttt{ablation-regimes}, \texttt{tick = 400})}
+
+Setelah mengamati perilaku model ketika seluruh aturan diaktifkan, pengujian berikutnya dilakukan untuk mengetahui kontribusi masing-masing aturan terhadap pembentukan kawanan. Pengujian ini menggunakan pendekatan studi ablasi (\textit{ablation study}), yaitu dengan menonaktifkan satu atau beberapa aturan perilaku melalui pengaturan bobotnya, kemudian membandingkan hasil yang diperoleh dengan konfigurasi lengkap \textit{Full Reynolds}.
+
+Hasil pengujian untuk enam rezim bobot pada \texttt{tick = 400}, masing-masing dengan lima repetisi, ditampilkan pada Tabel \ref{tab:ablation}.
+
 \begin{table}[H]
 \centering
 \small
@@ -290,15 +372,22 @@ Tanpa Cohesion $(1.8, 1.2, 0.0)$ & $0.9999 \pm 0.0002$ & 1.000 & 2.888 & 2.508 &
 \label{tab:ablation}
 \end{table}
 
-Tabel \ref{tab:ablation} membuktikan peran komplementer ketiga aturan Reynolds:
-\begin{itemize}
-    \item Menghilangkan \textit{separation} (\textit{Alignment Only}) menghasilkan polarisasi tinggi ($\Phi = 0.9991$), namun jarak minimum anjlok ke $d_{\min} = 0.072$ \textit{patch} karena burung saling bertumpuk pada lintasan yang sama.
-    \item Menghilangkan \textit{alignment} (\textit{Cohesion Only} atau \textit{Tanpa Alignment}) menggagalkan sinkronisasi arah ($\Phi = 0.0885$--$0.1143$); burung hanya berkumpul berputar-putar secara acak di sekitar pusat massa lokal.
-    \item Menghilangkan \textit{cohesion} (\textit{Tanpa Cohesion}) membuat kawanan menjadi renggang ($\bar{n}_{\text{nbr}} = 5.76$ dibanding $13.81$ pada \textit{Full Reynolds}), karena tidak ada gaya tarik jarak jauh untuk menyatukan sub-kawanan.
-    \item Hanya kombinasi penuh \textbf{Full Reynolds $(1.8, 1.2, 1.0)$} yang secara simultan mencapai polarisasi tinggi ($\Phi = 0.9853$), kohesi kawanan yang rapat ($\bar{n}_{\text{nbr}} = 13.81$, $\bar{r}_{\text{coh}} = 1.961$), sekaligus keamanan jarak antarindividu ($d_{\min} = 1.065$).
-\end{itemize}
+Hasil pada Tabel \ref{tab:ablation} memperlihatkan bahwa ketiga aturan Reynolds memiliki fungsi yang berbeda dan saling melengkapi. Nilai polarisasi yang tinggi, misalnya, tidak selalu menunjukkan bahwa kawanan berada dalam kondisi yang baik. Oleh karena itu, hasil pengujian perlu dilihat bersama metrik jarak antarindividu, jumlah tetangga, dan kohesi.
+
+Pada konfigurasi \textit{Alignment Only}, polarisasi mencapai $0.9991$, yang menunjukkan bahwa hampir seluruh boid bergerak ke arah yang sama. Namun, tanpa aturan separasi, jarak minimum antarindividu turun drastis menjadi $0.072$ \textit{patch}. Hal ini memperlihatkan bahwa keselarasan arah gerak saja tidak cukup untuk menjaga jarak aman, karena agen dapat berkumpul dan saling bertumpuk pada lintasan yang sama.
+
+Sebaliknya, ketika aturan \textit{alignment} tidak digunakan, sebagaimana terlihat pada konfigurasi \textit{Cohesion Only} dan \textit{Tanpa Alignment}, polarisasi hanya mencapai kisaran $0.0885$--$0.1143$. Meskipun agen masih dapat mempertahankan kedekatan dengan tetangga melalui aturan cohesion, mereka tidak memiliki mekanisme yang secara langsung menyelaraskan arah geraknya. Akibatnya, kawanan tidak membentuk pergerakan kolektif yang teratur dan cenderung bergerak secara tidak seragam di sekitar pusat massa lokal.
+
+Pengaruh aturan cohesion terlihat ketika aturan tersebut dinonaktifkan pada konfigurasi \textit{Tanpa Cohesion}. Dalam kondisi ini, polarisasi justru mencapai $0.9999$, tetapi rata-rata jumlah tetangga turun menjadi $5.76$, jauh lebih rendah dibandingkan nilai $13.81$ pada konfigurasi \textit{Full Reynolds}. Artinya, agen tetap mampu menyelaraskan arah geraknya, tetapi tidak lagi memiliki mekanisme yang cukup untuk mempertahankan kedekatan antaranggota kawanan. Akibatnya, kelompok menjadi lebih renggang dan potensi terbentuknya sub-kawanan meningkat.
+
+Dari seluruh konfigurasi yang diuji, kombinasi lengkap \textbf{Full Reynolds $(1.8, 1.2, 1.0)$} memberikan keseimbangan yang lebih baik di antara ketiga aspek tersebut. Konfigurasi ini menghasilkan polarisasi sebesar $\Phi = 0.9853$, rata-rata jumlah tetangga sebesar $13.81$, dan jarak kohesi sebesar $\bar{r}_{\text{coh}} = 1.961$, dengan jarak minimum antarindividu sebesar $d_{\min} = 1.065$. Hasil tersebut menunjukkan bahwa setiap aturan berkontribusi terhadap aspek perilaku yang berbeda, sehingga kombinasi ketiganya diperlukan untuk membentuk kawanan yang selaras sekaligus tetap menjaga kedekatan dan jarak aman antarindividu.
 
 \subsection*{(c) Pengaruh Geometri Persepsi: \textit{FOV} dan Radius (\texttt{fov-radius-sweep})}
+
+Selain aturan perilaku, kemampuan setiap boid dalam mengamati lingkungan juga berpengaruh terhadap terbentuknya pergerakan kolektif. Dua parameter yang menentukan cakupan pengamatan tersebut adalah sudut pandang $\theta_{\text{fov}}$ dan radius persepsi $R$. Sudut pandang menentukan area di depan agen yang dapat diamati, sedangkan radius menentukan seberapa jauh agen lain masih dapat memberikan pengaruh terhadap perilakunya.
+
+Untuk mengamati pengaruh kedua parameter tersebut, dilakukan pengujian menggunakan beberapa kombinasi nilai sudut pandang dan radius persepsi. Seluruh konfigurasi dievaluasi pada \texttt{tick = 400} dengan tiga repetisi untuk setiap kombinasi. Hasil pengujian ditampilkan pada Tabel \ref{tab:fov_sweep}.
+
 \begin{table}[H]
 \centering
 \small
@@ -328,11 +417,13 @@ Tabel \ref{tab:ablation} membuktikan peran komplementer ketiga aturan Reynolds:
 \label{tab:fov_sweep}
 \end{table}
 
-Dari Tabel \ref{tab:fov_sweep}, terlihat dua temuan penting mengenai geometri persepsi:
-\begin{enumerate}
-    \item \textbf{Ambang Perkolasi Interaksi:} Pada radius persepsi kecil ($R = 3.0$) dan sudut pandang sempit ($\theta_{\text{fov}} = 120^\circ$), rata-rata tetangga hanya $0.84$ sehingga aliran informasi antarburung terputus dan polarisasi hanya mencapai $\Phi = 0.5956 \pm 0.2305$. Ketika $R \ge 6.0$, jaringan interaksi lokal terhubung penuh dan $\Phi$ melonjak di atas $0.94$.
-    \item \textbf{Keunggulan Titik Buta Biologis:} Untuk $R = 6.0$ dan $R = 9.0$, sudut pandang depan biologis $\theta_{\text{fov}} = 180^\circ$--$270^\circ$ menghasilkan polarisasi lebih tinggi dan lebih konsisten ($\Phi = 0.9857$--$0.9982$) dibandingkan persepsi omnidireksional $360^\circ$ ($\Phi = 0.9443$--$0.9674$). Pada $\theta_{\text{fov}} = 360^\circ$, burung di barisan depan terus-menerus tertarik ke belakang oleh gaya kohesi dari burung pengekor, memicu osilasi internal yang sedikit menurunkan keselarasan arah global.
-\end{enumerate}
+Dari hasil pengujian tersebut, terdapat dua pola yang dapat diamati. Pola pertama berkaitan dengan jumlah tetangga yang dapat diamati oleh setiap boid. Pada radius persepsi yang kecil ($R = 3.0$), terutama ketika sudut pandang dibatasi hingga $120^\circ$, rata-rata jumlah tetangga hanya mencapai $0.84$. Dengan jumlah interaksi lokal yang relatif sedikit, informasi mengenai arah pergerakan agen lain menjadi lebih terbatas. Kondisi ini tercermin pada nilai polarisasi yang hanya mencapai $\Phi = 0.5956 \pm 0.2305$. Ketika radius persepsi diperbesar menjadi $R \ge 6.0$, jumlah tetangga meningkat dan polarisasi mencapai nilai di atas $0.94$. Hal ini memperlihatkan bahwa cakupan interaksi lokal memiliki pengaruh terhadap kemampuan kawanan dalam membentuk arah gerak yang terkoordinasi.
+
+Pola kedua berkaitan dengan pengaruh sudut pandang terhadap koordinasi kawanan. Pada radius persepsi $R = 6.0$ dan $R = 9.0$, konfigurasi dengan sudut pandang $180^\circ$--$270^\circ$ menghasilkan polarisasi yang lebih tinggi dan konsisten, yaitu $\Phi = 0.9857$--$0.9982$, dibandingkan konfigurasi omnidireksional $360^\circ$, yang menghasilkan $\Phi = 0.9443$--$0.9674$.
+
+Hasil ini menarik karena memperlihatkan bahwa kemampuan mengamati seluruh arah tidak selalu menghasilkan koordinasi yang lebih baik. Dengan sudut pandang $360^\circ$, seekor boid juga dapat merespons agen yang berada di belakangnya melalui aturan cohesion. Dalam kondisi tertentu, boid yang berada di bagian depan kawanan dapat terus-menerus tertarik kembali ke arah agen yang berada di belakang. Interaksi tersebut berpotensi menimbulkan osilasi internal yang kemudian memengaruhi keselarasan arah gerak secara keseluruhan. Sebaliknya, pembatasan sudut pandang dapat membantu mempertahankan arah pergerakan yang lebih konsisten.
+
+Dengan demikian, hasil pengujian menunjukkan bahwa geometri persepsi merupakan salah satu faktor yang menentukan dinamika kawanan. Radius yang lebih besar memungkinkan terjadinya lebih banyak interaksi antaragen, sementara sudut pandang yang terbatas dapat memberikan hasil koordinasi yang lebih baik dibandingkan persepsi omnidireksional pada konfigurasi tertentu.
 
 \section*{Referensi}
 \begin{enumerate}
