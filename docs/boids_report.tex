@@ -8,10 +8,29 @@
 \usepackage{xcolor}
 \usepackage{float}
 \usepackage{caption}
-\usepackage{hyperref}
 \usepackage{pbox}
 \usepackage{tikz}
-\usetikzlibrary{arrows.meta,positioning,shapes.geometric}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,calc}
+
+% --- Primary / Secondary / Tertiary Color System ---
+% Primary: Deep Slate Blue (focal boid, perception cone, core pipeline)
+\definecolor{prim}{RGB}{28,78,128}
+\definecolor{primLight}{RGB}{232,241,248}
+\definecolor{primMid}{RGB}{168,198,224}
+% Secondary: Warm Teal (flocking neighbors, alignment/cohesion, kinematics)
+\definecolor{sec}{RGB}{26,127,114}
+\definecolor{secLight}{RGB}{230,244,242}
+\definecolor{secMid}{RGB}{164,214,206}
+% Tertiary: Muted Terracotta (separation zone, collision avoidance warning)
+\definecolor{tert}{RGB}{196,86,48}
+\definecolor{tertLight}{RGB}{252,238,232}
+\definecolor{tertMid}{RGB}{236,184,164}
+% Neutrals
+\definecolor{neutDark}{RGB}{55,65,81}
+\definecolor{neutMid}{RGB}{130,140,154}
+\definecolor{neutLight}{RGB}{242,244,247}
+
+\usepackage[colorlinks=true,linkcolor=prim,citecolor=prim,urlcolor=prim]{hyperref}
 
 % --- Custom Colors for Source Code Listing ---
 \definecolor{mGreen}{rgb}{0,0.6,0}
@@ -63,7 +82,6 @@
 \author{
     \textbf{Brian A. Hadian} \\ 13523048 \\
     \textit{Kelompok 8}
-    \makeatother
 }
 \date{\today}
 
@@ -81,41 +99,37 @@
 
 Pergerakan kawanan burung (\textit{flocking}) merupakan salah satu fenomena yang menarik untuk dipelajari dalam pemodelan sistem kompleks. Ketika sejumlah burung bergerak bersama, mereka dapat membentuk pola pergerakan yang terkoordinasi tanpa harus mengikuti instruksi dari seorang pemimpin. Pola kolektif tersebut muncul dari interaksi sederhana antarindividu, sehingga termasuk dalam fenomena \textit{emergent behavior} pada suatu \textit{complex adaptive system}.
 
-Fenomena ini menjadi dasar bagi Craig W. Reynolds (1987, 1999) dalam mengembangkan algoritma \textbf{Boids} (\textit{bird-oid objects}). Melalui pendekatan \textit{agent-based modeling}, Reynolds merepresentasikan setiap burung sebagai agen yang menentukan pergerakannya berdasarkan kondisi lingkungan dan posisi agen lain di sekitarnya. Dengan demikian, perilaku kawanan tidak ditentukan oleh satu pengendali terpusat (\textit{centralized controller}), melainkan terbentuk secara terdistribusi melalui interaksi lokal antaragen.
+Fenomena ini menjadi dasar bagi Craig W. Reynolds (1987, 1999) \cite{reynolds1987,reynolds1999} dalam mengembangkan algoritma \textbf{Boids} (\textit{bird-oid objects}). Melalui pendekatan \textit{agent-based modeling}, Reynolds merepresentasikan setiap burung sebagai agen yang menentukan pergerakannya berdasarkan kondisi lingkungan dan posisi agen lain di sekitarnya. Dengan demikian, perilaku kawanan tidak ditentukan oleh satu pengendali terpusat (\textit{centralized controller}), melainkan terbentuk secara terdistribusi melalui interaksi lokal antaragen.
 
 Implementasi pada tugas ini menggunakan pendekatan vektor gaya kemudi (\textit{steering forces}) sebagaimana diperkenalkan dalam model Boids Craig Reynolds. Pendekatan ini berbeda dari model \textit{Flocking} sederhana yang tersedia secara bawaan pada NetLogo, yang pada dasarnya lebih berfokus pada perubahan arah gerak dengan kecepatan konstan. Pada implementasi ini, setiap boid memiliki posisi dua dimensi $\mathbf{p}_i \in \mathbb{R}^2$, vektor kecepatan kontinu $\mathbf{v}_i = (v_{x,i}, v_{y,i})$ yang dibatasi dalam rentang $[v_{\min}, v_{\max}]$, serta percepatan yang dikendalikan oleh batas gaya maksimum $F_{\max}$. Selain itu, setiap boid memiliki sudut pandang visual (\textit{field of view}) $\theta_{\text{fov}}$ yang membatasi area pengamatan di sekitarnya dan merepresentasikan titik buta (\textit{blind spot}) pada bagian belakang burung.
-
-Dengan model tersebut, simulasi tidak hanya memperlihatkan bagaimana burung bergerak mengikuti satu sama lain, tetapi juga memungkinkan pengamatan terhadap pengaruh interaksi lokal, keterbatasan persepsi, dan keseimbangan gaya kemudi terhadap terbentuknya formasi kawanan.
 
 \subsection*{Karakteristik Dunia dan Persepsi Lokal Boid}
 
 Sebelum menentukan arah pergerakan, setiap boid perlu mengetahui posisi relatif agen lain yang berada di sekitarnya. Oleh karena itu, simulasi menggunakan ruang dua dimensi dengan batas periodik serta mekanisme persepsi lokal. Kedua hal ini menentukan bagaimana setiap agen mengamati lingkungan dan berinteraksi dengan tetangganya.
 
 \begin{itemize}
-    \item \textbf{Ruang Simulasi Toroidal:} Dunia simulasi berbentuk ruang dua dimensi kontinu berukuran $71 \times 71$ \textit{patch}, dengan koordinat $x, y \in [-35.5, 35.5]$. Batas dunia bersifat periodik (\textit{toroidal wrapping}), sehingga boid yang melewati salah satu sisi akan muncul kembali dari sisi yang berlawanan. Untuk memastikan interaksi tetap konsisten pada kondisi tersebut, perhitungan vektor perpindahan $\Delta \mathbf{p}_{ij}$ menggunakan jarak dan arah terpendek pada topologi torus.
+    \item \textbf{Ruang Simulasi:} Dunia simulasi berbentuk ruang dua dimensi kontinu berukuran $71 \times 71$ \textit{patch}, dengan koordinat $x, y \in [-35.5, 35.5]$. Batas dunia bersifat periodik (\textit{toroidal wrapping}), sehingga boid yang melewati salah satu sisi akan muncul kembali dari sisi yang berlawanan.
 
-    \item \textbf{Kerucut Persepsi (\textit{Perception Neighborhood}):} Setiap boid $i$ hanya mempertimbangkan boid lain $j \neq i$ yang berada dalam radius pengamatan $R$ dan termasuk ke dalam sudut pandang depannya $\theta_{\text{fov}}$. Dengan kata lain, keberadaan suatu boid tidak selalu memengaruhi gerakan boid lain, karena pengaruh tersebut bergantung pada jarak dan arah relatif keduanya. Himpunan tetangga yang dapat diamati didefinisikan sebagai:
+    \item \textbf{(\textit{Perception Neighborhood}):} Setiap boid $i$ hanya mempertimbangkan boid lain $j \neq i$ yang berada dalam radius pengamatan $R$ dan termasuk ke dalam sudut pandang depannya $\theta_{\text{fov}}$ yang didefinisikan sebagai:
     \[
         N(i) = \left\{ j \neq i \;\middle|\; \|\Delta \mathbf{p}_{ij}\| \le R \;\land\; \angle(\mathbf{v}_i, \Delta \mathbf{p}_{ij}) \le \frac{\theta_{\text{fov}}}{2} \right\}
     \]
 
-    \item \textbf{Zona Separasi (\textit{Collision Avoidance Zone}):} Meskipun sebagian besar interaksi dibatasi oleh sudut pandang depan, mekanisme penghindaran tabrakan perlu bekerja dari segala arah. Oleh karena itu, separasi menggunakan radius tersendiri $R_s$ tanpa membatasi arah pengamatan. Tetangga yang berada di dalam radius ini membentuk himpunan:
+    \item \textbf{(\textit{Collision Avoidance Zone}):} Untuk menghindari tabrakan antar agent, diperlukan pemisahan menggunakan radius $R_s$ tanpa membatasi arah pengamatan dengan formula:
     \[
         N_s(i) = \left\{ j \neq i \mid \|\Delta \mathbf{p}_{ij}\| \le R_s \right\}
     \]
 \end{itemize}
 
-Pemisahan antara kedua jenis lingkungan persepsi tersebut memungkinkan boid untuk tetap memperhatikan formasi di depannya, sekaligus merespons keberadaan individu lain yang terlalu dekat, termasuk yang berada di belakangnya.
-
 \subsection*{Aturan Perilaku Kemudi (\textit{Reynolds Steering Behaviors})}
 
 Setiap aturan perilaku menghasilkan vektor arah tujuan $\mathbf{d}_k$. Vektor ini belum secara langsung merepresentasikan gaya yang harus diberikan kepada boid, melainkan menunjukkan arah gerak yang diinginkan. Untuk mengubahnya menjadi gaya kemudi, digunakan pendekatan \textit{steering} dari Reynolds, yaitu menghitung selisih antara kecepatan yang diinginkan dan kecepatan aktual boid.
 
-Gaya kemudi untuk suatu arah tujuan dirumuskan sebagai:
+\textit{Steering force} untuk suatu arah tujuan dirumuskan sebagai:
 \[
     \text{steer}(\mathbf{d}_k) = \operatorname{limit}\!\left( \frac{\mathbf{d}_k}{\|\mathbf{d}_k\|} v_{\max} - \mathbf{v}_i,\; F_{\max} \right)
 \]
-di mana fungsi pembatas $\operatorname{limit}(\mathbf{u}, M)$ mempertahankan vektor $\mathbf{u}$ apabila besarannya tidak melebihi $M$. Apabila besarannya lebih besar, vektor tersebut dinormalisasi sehingga panjangnya tepat menjadi $M$:
+dengan pembatasan $\operatorname{limit}(\mathbf{u}, M)$ untuk setiap vektor $\mathbf{u}$ agar besarannya tidak melebihi $M$. Apabila besarannya lebih besar, vektor tersebut dinormalisasi sehingga panjangnya tepat menjadi $M$:
 \[
     \operatorname{limit}(\mathbf{u}, M) =
     \begin{cases}
@@ -129,34 +143,34 @@ Dalam model ini, terdapat tiga aturan utama yang bekerja secara bersamaan. Masin
 \begin{enumerate}
     \item \textbf{Separation (\textit{Collision Avoidance}):}
 
-    Aturan separasi bertujuan untuk mencegah boid bergerak terlalu dekat dengan individu lain. Ketika terdapat boid lain di dalam radius separasi $R_s$, agen akan menghasilkan gaya yang menjauhi posisi tetangganya. Besarnya pengaruh setiap tetangga dibuat berbanding terbalik dengan kuadrat jarak, sehingga individu yang lebih dekat memberikan pengaruh tolak yang lebih kuat.
+    Aturan separasi bertujuan untuk mencegah boid bergerak terlalu dekat dengan individu lain. Ketika terdapat boid lain di dalam radius separasi $R_s$, agen akan menghasilkan gaya yang menjauhi posisi tetangganya.
 
-    Arah gerak yang dihasilkan dari aturan ini dihitung sebagai:
+    Arah gerak yang dihasilkan dari aturan ini dirumuskan sebagai:
     \[
         \mathbf{d}_{\text{sep}, i} = \frac{1}{|N_s(i)|} \sum_{j \in N_s(i)} \frac{\mathbf{p}_i - \mathbf{p}_j}{\|\mathbf{p}_i - \mathbf{p}_j\|^2} = \frac{1}{|N_s(i)|} \sum_{j \in N_s(i)} \frac{\hat{\mathbf{u}}_{ji}}{d_{ij}}, \qquad \mathbf{F}_{\text{sep}, i} = \operatorname{steer}(\mathbf{d}_{\text{sep}, i})
     \]
 
     \item \textbf{Alignment (\textit{Velocity Matching}):}
 
-    Berbeda dengan separasi yang berfokus pada jarak, aturan alignment mengatur keselarasan arah dan kecepatan antarboid. Setiap agen berusaha menyesuaikan gerakannya dengan rata-rata vektor kecepatan tetangga yang dapat diamati. Interaksi ini memungkinkan individu yang pada awalnya bergerak ke arah berbeda untuk secara bertahap mengikuti arah pergerakan kelompok di sekitarnya.
+    Aturan alignment mengatur keselarasan arah dan kecepatan antarboid. Setiap agen akan menyesuaikan gerakannya dengan rata-rata vektor kecepatan tetangga yang dapat diamati dengan tujuan mengubah ke arah awal secara bertahap mengikuti arah pergerakan kelompok di sekitarnya.
 
-    Arah gerak yang diinginkan dihitung melalui rata-rata vektor kecepatan tetangga:
+    Arah gerak yang diinginkan diformulasikan melalui rata-rata vektor kecepatan tetangga:
     \[
         \mathbf{d}_{\text{align}, i} = \frac{1}{|N(i)|} \sum_{j \in N(i)} \mathbf{v}_j, \qquad \mathbf{F}_{\text{align}, i} = \operatorname{steer}(\mathbf{d}_{\text{align}, i})
     \]
 
     \item \textbf{Cohesion (\textit{Flock Centering}):}
 
-    Aturan cohesion menjaga agar anggota kawanan tidak bergerak terlalu jauh satu sama lain. Setiap boid memperhitungkan posisi relatif tetangga yang teramati, kemudian mengarahkan gerakannya menuju pusat massa lokal dari kelompok tersebut. Dengan demikian, aturan ini berperan dalam mempertahankan keterikatan antaranggota dan mengurangi kemungkinan kawanan terpecah menjadi kelompok-kelompok kecil.
-
-    Vektor arah menuju pusat massa lokal diperoleh dari rata-rata perpindahan relatif tetangga:
+    Aturan cohesion menjaga agar anggota kawanan tidak bergerak terlalu jauh satu sama lain. Setiap boid memperhitungkan posisi relatif tetangga yang teramati, kemudian mengarahkan gerakannya menuju pusat massa lokal dari kelompok tersebut. 
+    
+    Vektor arah menuju pusat massa lokal diperoleh dari rata-rata perpindahan relatif antar \textit{neighbor agent}:
     \[
         \mathbf{d}_{\text{coh}, i} = \frac{1}{|N(i)|} \sum_{j \in N(i)} \Delta \mathbf{p}_{ij}, \qquad \mathbf{F}_{\text{coh}, i} = \operatorname{steer}(\mathbf{d}_{\text{coh}, i})
     \]
 
     \item \textbf{Superposisi Gaya dan Integrasi Kinematika Sinkron:}
 
-    Ketiga aturan tersebut tidak diterapkan secara bergantian. Sebaliknya, setiap boid menghitung gaya separasi, alignment, dan cohesion pada setiap langkah waktu, kemudian menggabungkannya menggunakan bobot masing-masing. Kombinasi ini memungkinkan satu boid mempertimbangkan kebutuhan untuk menjaga jarak, mengikuti arah kawanan, dan tetap berada di dekat anggota kelompoknya secara bersamaan.
+    Setiap boid menghitung gaya separasi, alignment, dan cohesion pada setiap langkah waktu, kemudian menggabungkannya menggunakan bobot masing-masing dengan tujuan bahwa setiap \textit{steering force} akan menjaga jarak, mengikuti arah kawanan, dan tetap berada di dekat anggota kelompoknya dalam waktu yang sama.
 
     Total percepatan kemudi diperoleh melalui penjumlahan gaya terbobot yang kemudian dibatasi oleh $F_{\max}$:
     \[
@@ -168,15 +182,14 @@ Dalam model ini, terdapat tiga aturan utama yang bekerja secara bersamaan. Masin
         \mathbf{v}_i(t+1) = \operatorname{clamp\_speed}\!\big(\mathbf{v}_i(t) + \mathbf{a}_i(t),\; v_{\min},\; v_{\max}\big), \qquad \mathbf{p}_i(t+1) = \mathbf{p}_i(t) + \mathbf{v}_i(t+1)
     \]
 
-    Pembaruan dilakukan dengan pendekatan dua fase, yaitu seluruh agen terlebih dahulu melakukan pengamatan dan perhitungan gaya (\textit{sensing}), kemudian memperbarui kecepatan serta posisi secara serentak (\textit{update}). Mekanisme ini mencegah hasil pergerakan suatu agen dipengaruhi oleh urutan eksekusi agen lain dalam satu \textit{tick}.
 \end{enumerate}
 
-\subsection*{Metrik Evaluasi Kemunculan (\textit{Emergence Metrics})}
+\subsection*{Metrik Evaluasi}
 
-Keberhasilan simulasi tidak cukup dinilai hanya dari tampilan visual kawanan yang bergerak bersama. Untuk mengetahui sejauh mana interaksi lokal menghasilkan pola kolektif yang terorganisasi, simulasi juga mencatat sejumlah metrik kuantitatif pada setiap \textit{tick}. Metrik tersebut mencakup keteraturan arah gerak, jarak antarindividu, serta tingkat kedekatan setiap boid dengan tetangga lokalnya.
+Metrik evaluasi mencakup keteraturan arah gerak, jarak antarindividu, serta tingkat kedekatan setiap boid dengan tetangga lokalnya.
 
 \begin{itemize}
-    \item \textbf{Polarisasi Global ($\Phi(t) \in [0, 1]$):} Metrik ini mengukur tingkat keselarasan arah gerak seluruh boid menggunakan parameter keteraturan Vicsek:
+    \item \textbf{Polarisasi Global ($\Phi(t) \in [0, 1]$):} Metrik ini mengukur tingkat keselarasan arah gerak seluruh boid menggunakan parameter keteraturan Vicsek \cite{vicsek1995}:
     \[
         \Phi(t) = \frac{1}{N}\left\|\sum_{i=1}^{N} \frac{\mathbf{v}_i(t)}{\|\mathbf{v}_i(t)\|}\right\|
     \]
@@ -200,63 +213,157 @@ Untuk memberikan gambaran mengenai cara kerja model, Gambar \ref{fig:boids_archi
 
 \begin{figure}[H]
     \centering
-    \begin{tikzpicture}[scale=0.86, every node/.style={font=\small}]
-        % --- LEFT PANEL: Perception & Forces ---
-        \begin{scope}[shift={(0,0)}]
-            % Blind spot sector (225 to 315 deg in math coords, i.e. South)
-            \fill[gray!15] (0,0) -- (225:2.7) arc (225:315:2.7) -- cycle;
-            \draw[dashed, gray!70] (0,0) -- (225:2.7) (0,0) -- (315:2.7);
-            % Perception cone (315 to 225+360 = 585 deg)
-            \fill[cyan!12] (0,0) -- (-45:2.7) arc (-45:225:2.7) -- cycle;
-            \draw[cyan!65!black, thick] (-45:2.7) arc (-45:225:2.7);
-            \draw[cyan!65!black, thin] (0,0) -- (-45:2.7) (0,0) -- (225:2.7);
-            % Separation circle
-            \fill[orange!18] (0,0) circle (1.05);
-            \draw[orange!80!black, dashed, thick] (0,0) circle (1.05);
+    % --- PANEL (a): Local Perception Geometry & Steering Forces ---
+    \begin{tikzpicture}[
+        scale=1.0,
+        every node/.style={font=\small},
+        boid/.pic={
+            \path[pic actions] (0,0.24) -- (-0.15,-0.16) -- (0,-0.07) -- (0.15,-0.16) -- cycle;
+        }
+    ]
+        % Blind spot sector (rear 90 deg: 225 to 315 deg)
+        \fill[neutLight] (0,0) -- (225:3.0) arc (225:315:3.0) -- cycle;
+        \draw[neutMid, dashed, thin] (225:3.0) arc (225:315:3.0);
 
-            % Focal boid i
-            \fill[blue!75!black] (0,0.22) -- (-0.16,-0.15) -- (0,-0.06) -- (0.16,-0.15) -- cycle;
-            \node[below, font=\scriptsize\bfseries] at (0,-0.16) {Boid $i$};
-            \draw[-{Latex[length=2.2mm]}, blue!80!black, very thick] (0,0.22) -- (0,1.25) node[above left, font=\scriptsize] {$\mathbf{v}_i$};
+        % Perception cone (front 270 deg: -45 to 225 deg) - Primary tint
+        \fill[primLight] (0,0) -- (-45:3.0) arc (-45:225:3.0) -- cycle;
+        \draw[prim, thick] (-45:3.0) arc (-45:225:3.0);
+        \draw[prim!70, thin] (0,0) -- (-45:3.0) (0,0) -- (225:3.0);
 
-            % Neighbor j1 inside separation radius
-            \fill[red!75!black] (-0.65,0.45) circle (2.5pt) node[left, font=\scriptsize] {$j_1$};
-            \draw[-{Latex[length=2mm]}, red!75!black, thick] (0,0) -- (0.72,-0.50) node[below right, font=\scriptsize] {$\mathbf{F}_{\text{sep}}$};
+        % Subtle FOV angle arc
+        \draw[prim!75, {Latex[length=1.6mm]}-{Latex[length=1.6mm]}, thin] (-45:2.58) arc (-45:225:2.58);
+        \node[font=\scriptsize\bfseries, prim, fill=primLight, inner sep=1.5pt] at (-2.12,1.62) {$\theta_{\text{fov}} = 270^\circ$};
 
-            % Neighbors j2, j3 in perception cone
-            \fill[teal!80!black] (1.45,1.40) circle (2.5pt) node[right, font=\scriptsize] {$j_2$};
-            \draw[-{Latex[length=1.8mm]}, teal!80!black] (1.45,1.40) -- (1.95,1.95);
-            \fill[teal!80!black] (0.75,1.95) circle (2.5pt) node[above, font=\scriptsize] {$j_3$};
-            \draw[-{Latex[length=1.8mm]}, teal!80!black] (0.75,1.95) -- (1.20,2.50);
+        % Radius R callout in clean lower-left sector
+        \draw[prim!80, {Latex[length=1.6mm]}-{Latex[length=1.6mm]}, densely dotted, thick] (0,0) -- (196:3.0)
+            node[pos=0.68, above, sloped, font=\scriptsize, prim] {$R = 6.0$};
 
-            % Cohesion centroid & Alignment vector
-            \draw[purple!80!black, thick] (1.15,1.72) node {$\times$};
-            \draw[-{Latex[length=2mm]}, purple!80!black, thick] (0,0) -- (1.10,1.65) node[midway, below right, font=\scriptsize] {$\mathbf{F}_{\text{coh}}$};
-            \draw[-{Latex[length=2mm]}, teal!80!black, thick, densely dashed] (0,0) -- (0.58,1.18) node[above, font=\scriptsize, xshift=-6pt] {$\mathbf{F}_{\text{align}}$};
+        % Separation zone (Rs = 2.5) - Tertiary tint
+        \fill[tertLight, fill opacity=0.88] (0,0) circle (1.18);
+        \draw[tert, dashed, thick] (0,0) circle (1.18);
+        \node[font=\scriptsize\bfseries, tert] at (0,-0.92) {$R_s = 2.5$};
 
-            % Labels
-            \node[font=\scriptsize, orange!80!black] at (0,-0.78) {$R_s = 2.5$};
-            \node[font=\scriptsize, cyan!65!black, align=center] at (-1.52,1.18) {FOV $270^\circ$\\$R = 6.0$};
-            \node[font=\scriptsize, gray!80!black] at (0,-2.10) {Titik Buta};
-            \node[font=\footnotesize\bfseries] at (0,-3.15) {(a) Geometri Persepsi Lokal \& Gaya Kemudi};
+        % Subtle repulsion axis from j1 through focal boid i
+        \draw[tert!60, densely dotted, thick] (-0.74,0.52) -- (0,0);
+
+        % Focal Boid i (Primary) heading North
+        \draw[-{Latex[length=2.4mm]}, prim, very thick] (0,0.22) -- (0,1.62)
+            node[above, font=\scriptsize\bfseries, prim] {$\mathbf{v}_i$};
+        \pic[fill=prim, draw=white, line width=0.5pt] at (0,0) {boid};
+        \node[below=5pt, font=\scriptsize\bfseries, neutDark] at (0,-0.14) {Boid $i$};
+
+        % Neighbor j1 inside separation zone (Tertiary)
+        \draw[-{Latex[length=1.8mm]}, tert!85, thick] (-0.74,0.52) -- ++(135:0.55);
+        \pic[fill=tert, draw=white, line width=0.4pt, rotate=45, scale=0.82] at (-0.74,0.52) {boid};
+        \node[below left=2pt, font=\scriptsize\bfseries, tert] at (-0.74,0.52) {$j_1$};
+
+        % Separation force F_sep (Tertiary) pointing directly away from j1
+        \draw[-{Latex[length=2.3mm]}, tert, very thick] (0,0) -- (1.02,-0.72)
+            node[right=2pt, font=\scriptsize\bfseries, tert] {$\mathbf{F}_{\text{sep}}$};
+
+        % Neighbors j2, j3 in perception cone (Secondary)
+        \draw[-{Latex[length=1.8mm]}, sec!90, thick] (1.72,1.18) -- ++(48:0.65)
+            node[right=1pt, font=\tiny, sec] {$\mathbf{v}_{j_2}$};
+        \pic[fill=sec, draw=white, line width=0.4pt, rotate=-42, scale=0.82] at (1.72,1.18) {boid};
+        \node[below right=1pt, font=\scriptsize\bfseries, sec] at (1.72,1.12) {$j_2$};
+
+        \draw[-{Latex[length=1.8mm]}, sec!90, thick] (0.92,2.08) -- ++(58:0.62)
+            node[above, font=\tiny, sec] {$\mathbf{v}_{j_3}$};
+        \pic[fill=sec, draw=white, line width=0.4pt, rotate=-32, scale=0.82] at (0.92,2.08) {boid};
+        \node[left=3pt, font=\scriptsize\bfseries, sec] at (0.88,2.14) {$j_3$};
+
+        % Local centroid & Cohesion vector (Secondary, solid)
+        \coordinate (cent) at (1.32,1.63);
+        \draw[sec!70, dotted, thin] (1.72,1.18) -- (cent) -- (0.92,2.08);
+        \node[circle, draw=sec, fill=white, thick, inner sep=1.3pt] at (cent) {};
+        \node[above right=1pt, font=\tiny, sec!90!black] at (cent) {pusat lokal};
+        \draw[-{Latex[length=2.2mm]}, sec, very thick] (0,0) -- (1.26,1.56)
+            node[pos=0.68, below right=1pt, font=\scriptsize\bfseries, sec] {$\mathbf{F}_{\text{coh}}$};
+
+        % Alignment vector (Secondary, dashed, cleanly separated)
+        \draw[-{Latex[length=2.2mm]}, sec!85!black, thick, densely dashed] (0,0) -- (0.62,1.42)
+            node[above=1pt, font=\scriptsize\bfseries, sec!85!black] {$\mathbf{F}_{\text{align}}$};
+
+        % Ignored boid j4 in blind spot (Neutral)
+        \draw[-{Latex[length=1.6mm]}, neutMid, thin] (-0.15,-1.95) -- ++(75:0.42);
+        \pic[fill=neutMid, draw=white, line width=0.4pt, rotate=-15, scale=0.75] at (-0.15,-1.95) {boid};
+        \node[right=3pt, font=\scriptsize, neutDark] at (-0.08,-1.95) {$j_4$ \textit{(diabaikan)}};
+        \node[font=\scriptsize\bfseries, neutDark] at (0,-2.58) {Titik Buta ($90^\circ$)};
+
+        % Clean legend on the right of panel (a)
+        \begin{scope}[shift={(3.95, 1.35)}]
+            \node[anchor=west, font=\scriptsize\bfseries, neutDark] at (0, 0.72) {Keterangan Warna:};
+            \fill[prim] (0.12, 0.30) rectangle (0.38, 0.46);
+            \node[anchor=west, font=\scriptsize, neutDark] at (0.48, 0.38) {\textbf{Primer}: Boid $i$ \& Persepsi $N(i)$};
+            \fill[sec] (0.12, -0.10) rectangle (0.38, 0.06);
+            \node[anchor=west, font=\scriptsize, neutDark] at (0.48, -0.02) {\textbf{Sekunder}: Tetangga, Alignment \& Cohesion};
+            \fill[tert] (0.12, -0.50) rectangle (0.38, -0.34);
+            \node[anchor=west, font=\scriptsize, neutDark] at (0.48, -0.42) {\textbf{Tersier}: Zona Separasi $N_s(i)$ \& $\mathbf{F}_{\text{sep}}$};
+            \fill[neutMid] (0.12, -0.90) rectangle (0.38, -0.74);
+            \node[anchor=west, font=\scriptsize, neutDark] at (0.48, -0.82) {\textbf{Netral}: Titik Buta (di luar FOV)};
         \end{scope}
 
-        % --- RIGHT PANEL: Steering Pipeline ---
-        \begin{scope}[shift={(5.4,-2.3)}]
-            \node[draw, rounded corners=3pt, fill=orange!12, minimum width=2.8cm, minimum height=0.7cm, align=center, font=\scriptsize] (sep) at (0,4.1) {\textbf{Separation} ($w_{\text{sep}}=1.8$)\\$\mathbf{F}_{\text{sep},i}$ pada $N_s(i)$};
-            \node[draw, rounded corners=3pt, fill=teal!12, minimum width=2.8cm, minimum height=0.7cm, align=center, font=\scriptsize] (aln) at (0,2.9) {\textbf{Alignment} ($w_{\text{align}}=1.2$)\\$\mathbf{F}_{\text{align},i}$ pada $N(i)$};
-            \node[draw, rounded corners=3pt, fill=purple!12, minimum width=2.8cm, minimum height=0.7cm, align=center, font=\scriptsize] (coh) at (0,1.7) {\textbf{Cohesion} ($w_{\text{coh}}=1.0$)\\$\mathbf{F}_{\text{coh},i}$ pada $N(i)$};
-
-            \node[draw, rounded corners=3pt, fill=blue!10, minimum width=3.2cm, minimum height=0.95cm, align=center, font=\scriptsize] (sum) at (4.1,2.9) {\textbf{Superposisi Terbobot}\\$\mathbf{a}_i = \operatorname{limit}(\sum w_k \mathbf{F}_k, F_{\max})$};
-            \node[draw, rounded corners=3pt, fill=green!10, minimum width=3.2cm, minimum height=1.05cm, align=center, font=\scriptsize] (kin) at (4.1,1.1) {\textbf{Integrasi Kinematika}\\$\mathbf{v}_i \leftarrow \operatorname{clamp}(\mathbf{v}_i+\mathbf{a}_i, v_{\min}, v_{\max})$\\$\mathbf{p}_i \leftarrow \mathbf{p}_i + \mathbf{v}_i$};
-
-            \draw[-{Latex[length=2mm]}, thick] (sep.east) -- (sum.west);
-            \draw[-{Latex[length=2mm]}, thick] (aln.east) -- (sum.west);
-            \draw[-{Latex[length=2mm]}, thick] (coh.east) -- (sum.west);
-            \draw[-{Latex[length=2mm]}, thick] (sum.south) -- (kin.north);
-            \node[font=\footnotesize\bfseries] at (2.05,-0.85) {(b) Alur Komputasi Per-Tick};
-        \end{scope}
+        \node[font=\footnotesize\bfseries, neutDark] at (1.55,-3.35) {(a) Geometri Persepsi Lokal \& Gaya Kemudi};
     \end{tikzpicture}
+
+    \vspace{0.55cm}
+
+    % --- PANEL (b): Per-Tick Computation Flow (Spacious Orthogonal Pipeline) ---
+    \begin{tikzpicture}[
+        font=\scriptsize,
+        pbox/.style={rectangle, rounded corners=4pt, draw=prim, fill=primLight, thick,
+                     text width=2.45cm, minimum height=1.05cm, align=center, inner sep=6pt},
+        sbox/.style={rectangle, rounded corners=4pt, draw=sec, fill=secLight, thick,
+                     text width=2.85cm, minimum height=0.95cm, align=center, inner sep=6pt},
+        tbox/.style={rectangle, rounded corners=4pt, draw=tert, fill=tertLight, thick,
+                     text width=2.85cm, minimum height=0.95cm, align=center, inner sep=6pt},
+        arr/.style={-{Latex[length=2.2mm]}, thick, draw=neutDark},
+        fbarr/.style={-{Latex[length=2.0mm]}, thick, dashed, draw=prim!75}
+    ]
+        % Stage 1: Perception
+        \node[pbox] (perc) at (0, 0)
+            {\textbf{Persepsi Lokal}\\Identifikasi $N_s(i)$\\dan $N(i)$};
+
+        % Stage 2: 3 Steering Behaviors (generously spaced vertically!)
+        \node[tbox] (sep) at (4.15, 1.75)
+            {\textbf{Separation} ($w_{\text{sep}}=1.8$)\\[2pt]$\mathbf{F}_{\text{sep},i}$ pada $N_s(i)$};
+        \node[sbox] (aln) at (4.15, 0)
+            {\textbf{Alignment} ($w_{\text{align}}=1.2$)\\[2pt]$\mathbf{F}_{\text{align},i}$ pada $N(i)$};
+        \node[sbox, fill=secLight!65!white] (coh) at (4.15, -1.75)
+            {\textbf{Cohesion} ($w_{\text{coh}}=1.0$)\\[2pt]$\mathbf{F}_{\text{coh},i}$ pada $N(i)$};
+
+        % Stage 3: Weighted Superposition (Primary)
+        \node[pbox, text width=3.15cm, minimum height=1.25cm] (sum) at (8.7, 0)
+            {\textbf{Superposisi Terbobot}\\[3pt]$\mathbf{a}_i = \operatorname{limit}\!\left(\sum w_k \mathbf{F}_k,\, F_{\max}\right)$};
+
+        % Stage 4: Kinematics Integration (Secondary)
+        \node[sbox, text width=3.05cm, minimum height=1.35cm] (kin) at (13.15, 0)
+            {\textbf{Integrasi Kinematika}\\[3pt]$\mathbf{v}_i \leftarrow \operatorname{clamp}(\mathbf{v}_i+\mathbf{a}_i)$\\[2pt]$\mathbf{p}_i \leftarrow \mathbf{p}_i + \mathbf{v}_i$};
+
+        % Orthogonal fan-out arrows from Perception to 3 rules
+        \coordinate (split) at (2.05, 0);
+        \draw[thick, draw=neutDark] (perc.east) -- (split);
+        \draw[arr] (split) |- (sep.west);
+        \draw[arr] (split) -- (aln.west);
+        \draw[arr] (split) |- (coh.west);
+
+        % Orthogonal fan-in arrows from 3 rules to Superposition
+        \coordinate (merge) at (6.35, 0);
+        \draw[thick, draw=neutDark] (sep.east) -| (merge);
+        \draw[thick, draw=neutDark] (aln.east) -- (merge);
+        \draw[thick, draw=neutDark] (coh.east) -| (merge);
+        \draw[arr] (merge) -- (sum.west);
+
+        % Superposition to Kinematics
+        \draw[arr] (sum.east) -- (kin.west);
+
+        % Clean feedback loop for next tick (t -> t + 1)
+        \draw[fbarr] (kin.south) -- ++(0,-2.15) -| (perc.south)
+            node[pos=0.25, above=3pt, font=\scriptsize\itshape, prim]{pembaruan sinkron untuk tick berikutnya ($t \rightarrow t+1$)};
+
+        \node[font=\footnotesize\bfseries, neutDark] at (6.58,-3.55) {(b) Alur Komputasi Per-Tick};
+    \end{tikzpicture}
+
     \caption{Diagram Arsitektur Algoritma Boids Craig Reynolds dan Pipeline Integrasi Kinematika}
     \label{fig:boids_architecture}
 \end{figure}
@@ -279,15 +386,6 @@ Perubahan tersebut terlihat lebih jelas pada Gambar \ref{fig:netlogo_converged}.
     \label{fig:netlogo_converged}
 \end{figure}
 
-Untuk memperlihatkan kondisi spasial kawanan dengan lebih jelas, Gambar \ref{fig:netlogo_view_detail} menampilkan tampilan kanvas simulasi pada waktu yang sama. Gambar tersebut memperlihatkan orientasi agen yang direpresentasikan menggunakan bentuk burung (\textit{shape bird}), sekaligus memberikan gambaran mengenai jarak antarindividu dalam ruang simulasi.
-
-\begin{figure}[H]
-    \centering
-    \includegraphics[width=0.52\textwidth]{netlogo_view_converged.png}
-    \caption{Tampilan Detail Kanvas Simulasi Dunia Toroidal pada \texttt{ticks = 220} Menunjukkan Orientasi Formasi Burung (\textit{shape bird}) dan Jarak Separasi Antarindividu}
-    \label{fig:netlogo_view_detail}
-\end{figure}
-
 \newpage
 
 % ==============================================================================
@@ -295,7 +393,7 @@ Untuk memperlihatkan kondisi spasial kawanan dengan lebih jelas, Gambar \ref{fig
 % ==============================================================================
 \section*{3. Kode Sumber Program (\texttt{src/boids\_code.nlogo})}
 
-Implementasi model Boids dibuat menggunakan bahasa pemrograman NetLogo dan dijalankan pada NetLogo 7.0.4. Untuk memperlihatkan bagaimana aturan perilaku dan mekanisme pembaruan agen diterapkan dalam program, kode sumber lengkap model disertakan pada bagian ini. Kode tersebut diekstrak dari berkas model \texttt{boids.nlogox}.
+Implementasi model Boids dibuat menggunakan bahasa pemrograman NetLogo dan dijalankan pada NetLogo 7.0.4.
 
 \lstinputlisting[style=NetLogoStyle, caption={Kode Sumber Lengkap Model Simulasi Boids (\texttt{src/boids\_code.nlogo})}]{../src/boids_code.nlogo}
 
@@ -305,8 +403,6 @@ Implementasi model Boids dibuat menggunakan bahasa pemrograman NetLogo dan dijal
 % BAGIAN 4: OUTPUT PROGRAM DAN PEMBAHASAN STATISTIK
 % ==============================================================================
 \section*{4. Output Program dan Pembahasan Statistik}
-
-Selain pengamatan visual, evaluasi model dilakukan melalui pengujian kuantitatif menggunakan fasilitas \textit{BehaviorSpace} pada NetLogo 7.0.4. Seluruh eksperimen dijalankan secara otomatis melalui \texttt{netlogo-headless.sh}, sehingga pengamatan dapat dilakukan dalam beberapa repetisi dengan konfigurasi parameter yang terkontrol.
 
 Pengujian dibagi menjadi tiga bagian. Pertama, simulasi \textit{baseline} digunakan untuk mengamati perubahan perilaku kawanan selama 400 \textit{tick}, dengan lima repetisi untuk setiap percobaan. Kedua, studi ablasi dilakukan dengan mengubah kombinasi bobot aturan perilaku guna melihat kontribusi masing-masing aturan terhadap hasil simulasi, juga dengan lima repetisi per rezim. Ketiga, analisis sensitivitas dilakukan dengan mengubah kombinasi sudut pandang $\theta_{\text{fov}}$ dan radius persepsi $R$, menggunakan tiga repetisi untuk setiap kombinasi. Kedua eksperimen terakhir dievaluasi pada \texttt{ticks = 400}.
 
@@ -350,7 +446,7 @@ Secara keseluruhan, hasil ini memperlihatkan bahwa ketiga aturan perilaku memung
 
 Setelah mengamati perilaku model ketika seluruh aturan diaktifkan, pengujian berikutnya dilakukan untuk mengetahui kontribusi masing-masing aturan terhadap pembentukan kawanan. Pengujian ini menggunakan pendekatan studi ablasi (\textit{ablation study}), yaitu dengan menonaktifkan satu atau beberapa aturan perilaku melalui pengaturan bobotnya, kemudian membandingkan hasil yang diperoleh dengan konfigurasi lengkap \textit{Full Reynolds}.
 
-Hasil pengujian untuk enam rezim bobot pada \texttt{tick = 400}, masing-masing dengan lima repetisi, ditampilkan pada Tabel \ref{tab:ablation}.
+Hasil pengujian untuk enam konfigurasi bobot pada \texttt{tick = 400}, masing-masing dengan lima repetisi, ditampilkan pada Tabel \ref{tab:ablation}.
 
 \begin{table}[H]
 \centering
@@ -358,7 +454,7 @@ Hasil pengujian untuk enam rezim bobot pada \texttt{tick = 400}, masing-masing d
 \setlength{\tabcolsep}{4.5pt}
 \begin{tabular}{lcccccc}
 \toprule
-\textbf{Rezim Bobot $(w_{\text{sep}}, w_{\text{align}}, w_{\text{coh}})$} & \textbf{Polarisasi ($\Phi$)} & \textbf{$\bar{v}$} & \textbf{Mean NN} & \textbf{Min NN} & \textbf{Neighbors} & \textbf{$\bar{r}_{\text{coh}}$} \\
+\textbf{Konfigurasi Bobot $(w_{\text{sep}}, w_{\text{align}}, w_{\text{coh}})$} & \textbf{Polarisasi ($\Phi$)} & \textbf{$\bar{v}$} & \textbf{Mean NN} & \textbf{Min NN} & \textbf{Neighbors} & \textbf{$\bar{r}_{\text{coh}}$} \\
 \midrule
 Full Reynolds $(1.8, 1.2, 1.0)$ & $0.9853 \pm 0.0196$ & 0.865 & 2.021 & 1.065 & 13.81 & 1.961 \\
 Alignment Only $(0.0, 1.2, 0.0)$ & $0.9991 \pm 0.0019$ & 0.999 & 1.078 & 0.072 & 15.81 & 2.282 \\
@@ -421,15 +517,15 @@ Dari hasil pengujian tersebut, terdapat dua pola yang dapat diamati. Pola pertam
 
 Pola kedua berkaitan dengan pengaruh sudut pandang terhadap koordinasi kawanan. Pada radius persepsi $R = 6.0$ dan $R = 9.0$, konfigurasi dengan sudut pandang $180^\circ$--$270^\circ$ menghasilkan polarisasi yang lebih tinggi dan konsisten, yaitu $\Phi = 0.9857$--$0.9982$, dibandingkan konfigurasi omnidireksional $360^\circ$, yang menghasilkan $\Phi = 0.9443$--$0.9674$.
 
-Hasil ini menarik karena memperlihatkan bahwa kemampuan mengamati seluruh arah tidak selalu menghasilkan koordinasi yang lebih baik. Dengan sudut pandang $360^\circ$, seekor boid juga dapat merespons agen yang berada di belakangnya melalui aturan cohesion. Dalam kondisi tertentu, boid yang berada di bagian depan kawanan dapat terus-menerus tertarik kembali ke arah agen yang berada di belakang. Interaksi tersebut berpotensi menimbulkan osilasi internal yang kemudian memengaruhi keselarasan arah gerak secara keseluruhan. Sebaliknya, pembatasan sudut pandang dapat membantu mempertahankan arah pergerakan yang lebih konsisten.
+Hasil ini memperlihatkan bahwa kemampuan mengamati seluruh arah tidak selalu menghasilkan koordinasi yang lebih baik. Dengan sudut pandang $360^\circ$, seekor boid juga dapat merespons agen yang berada di belakangnya melalui aturan cohesion. Dalam kondisi tertentu, boid yang berada di bagian depan kawanan dapat terus-menerus tertarik kembali ke arah agen yang berada di belakang. Interaksi tersebut berpotensi menimbulkan osilasi internal yang kemudian memengaruhi keselarasan arah gerak secara keseluruhan. Sebaliknya, pembatasan sudut pandang dapat membantu mempertahankan arah pergerakan yang lebih konsisten.
 
-Dengan demikian, hasil pengujian menunjukkan bahwa geometri persepsi merupakan salah satu faktor yang menentukan dinamika kawanan. Radius yang lebih besar memungkinkan terjadinya lebih banyak interaksi antaragen, sementara sudut pandang yang terbatas dapat memberikan hasil koordinasi yang lebih baik dibandingkan persepsi omnidireksional pada konfigurasi tertentu.
+Dengan demikian, hasil pengujian menunjukkan bahwa geometri persepsi merupakan salah satu faktor yang menentukan dinamika kawanan. Radius yang lebih besar memungkinkan terjadinya lebih banyak interaksi antaragen, sementara sudut pandang yang terbatas dapat memberikan hasil koordinasi yang lebih baik dibandingkan persepsi untuk sudut pandang secara keseluruhan pada konfigurasi tertentu.
 
-\section*{Referensi}
-\begin{enumerate}
-    \item Reynolds, C. W. (1987). \textit{Flocks, Herds, and Schools: A Distributed Behavioral Model}. Computer Graphics, 21(4), 25--34 (SIGGRAPH '87).
-    \item Reynolds, C. W. (1999). \textit{Steering Behaviors For Autonomous Characters}. Proceedings of Game Developers Conference, 763--782.
-    \item Vicsek, T., Czir\'ok, A., Ben-Jacob, E., Cohen, I., \& Shochet, O. (1995). \textit{Novel Type of Phase Transition in a System of Self-Driven Particles}. Physical Review Letters, 75(6), 1226--1229.
-\end{enumerate}
+\renewcommand{\refname}{Referensi}
+\begin{thebibliography}{9}
+    \bibitem{reynolds1987} Reynolds, C. W. (1987). \textit{Flocks, Herds, and Schools: A Distributed Behavioral Model}. Computer Graphics, 21(4), 25--34 (SIGGRAPH '87).
+    \bibitem{reynolds1999} Reynolds, C. W. (1999). \textit{Steering Behaviors For Autonomous Characters}. Proceedings of Game Developers Conference, 763--782.
+    \bibitem{vicsek1995} Vicsek, T., Czir\'ok, A., Ben-Jacob, E., Cohen, I., \& Shochet, O. (1995). \textit{Novel Type of Phase Transition in a System of Self-Driven Particles}. Physical Review Letters, 75(6), 1226--1229.
+\end{thebibliography}
 
 \end{document}
