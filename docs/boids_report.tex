@@ -110,12 +110,12 @@ Sebelum menentukan arah pergerakan, setiap boid perlu mengetahui posisi relatif 
 \begin{itemize}
     \item \textbf{Ruang Simulasi:} Dunia simulasi berbentuk ruang dua dimensi kontinu berukuran $71 \times 71$ \textit{patch}, dengan koordinat $x, y \in [-35.5, 35.5]$. Batas dunia bersifat periodik (\textit{toroidal wrapping}), sehingga boid yang melewati salah satu sisi akan muncul kembali dari sisi yang berlawanan.
 
-    \item \textbf{(\textit{Perception Neighborhood}):} Setiap boid $i$ hanya mempertimbangkan boid lain $j \neq i$ yang berada dalam radius pengamatan $R$ dan termasuk ke dalam sudut pandang depannya $\theta_{\text{fov}}$ yang didefinisikan sebagai:
+    \item \textbf{\textit{Perception Neighborhood}:} Setiap boid $i$ hanya mempertimbangkan boid lain $j \neq i$ yang berada dalam radius pengamatan $R$ dan termasuk ke dalam sudut pandang depannya $\theta_{\text{fov}}$ yang didefinisikan sebagai:
     \[
         N(i) = \left\{ j \neq i \;\middle|\; \|\Delta \mathbf{p}_{ij}\| \le R \;\land\; \angle(\mathbf{v}_i, \Delta \mathbf{p}_{ij}) \le \frac{\theta_{\text{fov}}}{2} \right\}
     \]
 
-    \item \textbf{(\textit{Collision Avoidance Zone}):} Untuk menghindari tabrakan antar agent, diperlukan pemisahan menggunakan radius $R_s$ tanpa membatasi arah pengamatan dengan formula:
+    \item \textbf{\textit{Collision Avoidance Zone}:} Untuk menghindari tabrakan antar agent, diperlukan pemisahan menggunakan radius $R_s$ tanpa membatasi arah pengamatan dengan formula:
     \[
         N_s(i) = \left\{ j \neq i \mid \|\Delta \mathbf{p}_{ij}\| \le R_s \right\}
     \]
@@ -168,7 +168,7 @@ Dalam model ini, terdapat tiga aturan utama yang bekerja secara bersamaan. Masin
         \mathbf{d}_{\text{coh}, i} = \frac{1}{|N(i)|} \sum_{j \in N(i)} \Delta \mathbf{p}_{ij}, \qquad \mathbf{F}_{\text{coh}, i} = \operatorname{steer}(\mathbf{d}_{\text{coh}, i})
     \]
 
-    \item \textbf{Superposisi Gaya dan Integrasi Kinematika Sinkron:}
+    \item \textbf{Superposisi Gaya dan Integrasi Kinematika:}
 
     Setiap boid menghitung gaya separasi, alignment, dan cohesion pada setiap langkah waktu, kemudian menggabungkannya menggunakan bobot masing-masing dengan tujuan bahwa setiap \textit{steering force} akan menjaga jarak, mengikuti arah kawanan, dan tetap berada di dekat anggota kelompoknya dalam waktu yang sama.
 
@@ -368,11 +368,12 @@ Untuk memberikan gambaran mengenai cara kerja model, Gambar \ref{fig:boids_archi
     \label{fig:boids_architecture}
 \end{figure}
 
-Hasil implementasi dapat diamati langsung melalui antarmuka NetLogo 7.0.4. Gambar \ref{fig:netlogo_early} menunjukkan kondisi pada fase awal simulasi, ketika agen masih tersebar dan baru mulai menyesuaikan arah geraknya dengan tetangga lokal. Seiring berjalannya simulasi, interaksi ant boid secara bertahap membentuk pola pergerakan yang lebih teratur.
+\clearpage
+Hasil implementasi dapat diamati langsung melalui antarmuka NetLogo 7.0.4. Gambar \ref{fig:netlogo_early} menunjukkan kondisi pada fase awal simulasi, ketika agen masih tersebar dan baru mulai menyesuaikan arah geraknya dengan tetangga lokal. Seiring berjalannya simulasi, interaksi antar boid secara bertahap membentuk pola pergerakan yang lebih teratur.
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.84\textwidth]{netlogo_boids_early.png}
+    \includegraphics[width=0.64\textwidth]{netlogo_boids_early.png}
     \caption{Tangkapan Layar Aplikasi NetLogo 7.0.4 pada Fase Awal Simulasi (\texttt{ticks = 15}, $\Phi = 0.381$): Agen Masih Tersebar dan Mulai Menyelaraskan Arah Lokal}
     \label{fig:netlogo_early}
 \end{figure}
@@ -381,7 +382,7 @@ Perubahan tersebut terlihat lebih jelas pada Gambar \ref{fig:netlogo_converged}.
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.84\textwidth]{netlogo_boids_sim.png}
+    \includegraphics[width=0.64\textwidth]{netlogo_boids_sim.png}
     \caption{Tangkapan Layar Aplikasi NetLogo 7.0.4 pada Fase Konvergensi (\texttt{ticks = 220}, $\Phi = 0.988$): Formasi Kawanan Burung Terbentuk dengan Jejak Gerak Kohesif dan Grafik Polarisasi Meningkat}
     \label{fig:netlogo_converged}
 \end{figure}
@@ -451,17 +452,17 @@ Hasil pengujian untuk enam konfigurasi bobot pada \texttt{tick = 400}, masing-ma
 \begin{table}[H]
 \centering
 \small
-\setlength{\tabcolsep}{4.5pt}
-\begin{tabular}{lcccccc}
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{lccccc}
 \toprule
-\textbf{Konfigurasi Bobot $(w_{\text{sep}}, w_{\text{align}}, w_{\text{coh}})$} & \textbf{Polarisasi ($\Phi$)} & \textbf{$\bar{v}$} & \textbf{Mean NN} & \textbf{Min NN} & \textbf{Neighbors} & \textbf{$\bar{r}_{\text{coh}}$} \\
+\textbf{Konfigurasi Bobot $(w_{\text{sep}}, w_{\text{align}}, w_{\text{coh}})$} & \textbf{Polarisasi ($\Phi$)} & \textbf{$\bar{v}$} & \textbf{Mean NN} & \textbf{Min NN} & \textbf{$\bar{r}_{\text{coh}}$} \\
 \midrule
-Full Reynolds $(1.8, 1.2, 1.0)$ & $0.9853 \pm 0.0196$ & 0.865 & 2.021 & 1.065 & 13.81 & 1.961 \\
-Alignment Only $(0.0, 1.2, 0.0)$ & $0.9991 \pm 0.0019$ & 0.999 & 1.078 & 0.072 & 15.81 & 2.282 \\
-Cohesion Only $(0.0, 0.0, 1.0)$ & $0.0885 \pm 0.0300$ & 0.653 & 1.772 & 0.093 & 7.06 & 2.328 \\
-Separation Only $(1.8, 0.0, 0.0)$ & $0.1219 \pm 0.0582$ & 0.497 & 3.094 & 0.251 & 2.47 & 2.672 \\
-Tanpa Alignment $(1.8, 0.0, 1.0)$ & $0.1143 \pm 0.0557$ & 0.567 & 2.510 & 0.458 & 3.89 & 2.339 \\
-Tanpa Cohesion $(1.8, 1.2, 0.0)$ & $0.9999 \pm 0.0002$ & 1.000 & 2.888 & 2.508 & 5.76 & 2.066 \\
+Full Reynolds $(1.8, 1.2, 1.0)$ & $0.9853 \pm 0.0196$ & 0.865 & 2.021 & 1.065 & 1.961 \\
+Alignment Only $(0.0, 1.2, 0.0)$ & $0.9991 \pm 0.0019$ & 0.999 & 1.078 & 0.072 & 2.282 \\
+Cohesion Only $(0.0, 0.0, 1.0)$ & $0.0885 \pm 0.0300$ & 0.653 & 1.772 & 0.093 & 2.328 \\
+Separation Only $(1.8, 0.0, 0.0)$ & $0.1219 \pm 0.0582$ & 0.497 & 3.094 & 0.251 & 2.672 \\
+Tanpa Alignment $(1.8, 0.0, 1.0)$ & $0.1143 \pm 0.0557$ & 0.567 & 2.510 & 0.458 & 2.339 \\
+Tanpa Cohesion $(1.8, 1.2, 0.0)$ & $0.9999 \pm 0.0002$ & 1.000 & 2.888 & 2.508 & 2.066 \\
 \bottomrule
 \end{tabular}
 \caption{Perbandingan Perilaku Kawanan pada Studi Ablasi (\texttt{tick = 400}, 5 Repetisi)}
